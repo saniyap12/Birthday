@@ -82,15 +82,15 @@ textarea{min-height:150px;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 /* ===== EDIT THESE THREE ===== */
-const NAME = "Name";
-const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
-const SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY";
+const NAME = "Samriddhi";
+const SUPABASE_URL = "https://usekvuawvytkyplmnfaw.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = "usekvuawvytkyplmnfaw";
 /* ============================ */
 
 const $ = id => document.getElementById(id);
-$("title").textContent = "Please write your message for " + Samriddhi + "’s 50th birthday";
-$("showTitle").textContent = "Happy 50th birthday, " + Samriddhi + "! 🎉";
-document.title = "Happy 50th Birthday, " + Samriddhi + "!";
+$("title").textContent = "Please write your message for " + NAME + "’s 50th birthday";
+$("showTitle").textContent = "Happy 50th birthday, " + NAME + "! 🎉";
+document.title = "Happy 50th Birthday, " + NAME + "!";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let closed = false, isAdmin = false, previewing = false, justSent = false, wantsLogin = location.hash === "#admin";
