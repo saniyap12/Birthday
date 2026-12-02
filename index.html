@@ -35,7 +35,6 @@ textarea{min-height:150px;resize:vertical}
 <body><main>
 <div class="emoji">🎂</div>
 <div id="admin" class="admin hidden"></div>
-<div id="diag" class="note hidden" style="color:#c92a2a"></div>
 
 <section id="loginView" class="hidden">
   <h1>Admin login</h1>
@@ -51,9 +50,9 @@ textarea{min-height:150px;resize:vertical}
   <p class="sub">Add a note and, if you like, a photo. It will be a surprise!</p>
   <div class="card">
     <label for="from">Your name</label>
-    <input id="from" type="text" maxlength="60" placeholder="e.g. Baby Aatya" autocomplete="name">
+    <input id="from" type="text" maxlength="60" placeholder="e.g. Aunt Meera" autocomplete="name">
     <label for="msg">Your message</label>
-    <textarea id="msg" maxlength="1500" placeholder="Write something from the heart!"></textarea>
+    <textarea id="msg" maxlength="1500" placeholder="Write something from the heart…"></textarea>
     <label for="pic">Add a photo (optional)</label>
     <input id="pic" class="file" type="file" accept="image/*">
     <img id="preview" alt="">
@@ -65,10 +64,8 @@ textarea{min-height:150px;resize:vertical}
 <section id="thanksView" class="hidden">
   <h1>Thank you! 💌</h1>
   <p class="sub">Your message has been saved. It will be shown on the big day.</p>
-  <div class="card slide" id="sentPreview" style="margin-bottom: 1.5rem;"></div>
   <button id="another" class="btn ghost" style="display:block;margin:0 auto">Send another</button>
 </section>
-
 
 <section id="closedView" class="hidden">
   <h1>Submissions are closed</h1>
@@ -85,9 +82,9 @@ textarea{min-height:150px;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 /* ===== EDIT THESE THREE ===== */
-const NAME = "Samriddhi";
-const SUPABASE_URL = "https://usekvuawvytkyplmnfaw.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_VkqbF1djQHKuG2Rj5r4ngA_ddm1d3bT";
+const NAME = "Name";
+const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY";
 /* ============================ */
 
 const $ = id => document.getElementById(id);
@@ -151,12 +148,7 @@ $("pic").onchange = e => {
   const pv = $("preview");
   if (photoFile) { pv.src = URL.createObjectURL(photoFile); pv.style.display = "block"; } else pv.style.display = "none";
 };
-$("another").onclick = () => {
-  $("sentPreview").textContent = "";
-  justSent = false;
-  view();
-};
-
+$("another").onclick = () => { justSent = false; view(); };
 
 function shrink(file) {
   return new Promise((res, rej) => {
@@ -173,56 +165,32 @@ function shrink(file) {
 
 $("send").onclick = async () => {
   const text = $("msg").value.trim(), st = $("status");
-  const fromName = $("from").value.trim();
   if (!text) { st.textContent = "Please write a message first 🙂"; return; }
   $("send").disabled = true; st.textContent = "Sending…";
   try {
     let photo = null;
-    let localPhotoUrl = null;
     if (photoFile) {
-      localPhotoUrl = URL.createObjectURL(photoFile);
       photo = crypto.randomUUID() + ".jpg";
       const { error } = await sb.storage.from("photos").upload(photo, await shrink(photoFile), { contentType: "image/jpeg" });
       if (error) throw error;
     }
-    const { error } = await sb.from("messages").insert({ from_name: fromName || null, text, photo });
+    const { error } = await sb.from("messages").insert({ from_name: $("from").value.trim() || null, text, photo });
     if (error) throw error;
-
-    // Render the sent message inside #thanksView
-    const sp = $("sentPreview");
-    sp.textContent = "";
-    if (localPhotoUrl) {
-      const im = document.createElement("img");
-      im.src = localPhotoUrl;
-      im.alt = "";
-      sp.append(im);
-    }
-    const p = document.createElement("p");
-    p.textContent = text;
-    sp.append(p);
-    const by = document.createElement("div");
-    by.className = "by";
-    by.textContent = "— " + (fromName || "Someone who loves you");
-    sp.append(by);
-
-    // Clear form fields
-    $("from").value = ""; $("msg").value = ""; $("pic").value = ""; photoFile = null; $("preview").style.display = "none"; st.textContent = "";
+    $("msg").value = ""; $("pic").value = ""; photoFile = null; $("preview").style.display = "none"; st.textContent = "";
     justSent = true; view();
-  } catch (e) { console.error(e); st.textContent = "Couldn’t send: " + ((e && e.message) || "unknown error"); }
+  } catch (e) { st.textContent = "Something went wrong. Please try again."; }
   $("send").disabled = false;
 };
-
 
 $("login").onclick = async () => {
   $("loginNote").textContent = "Logging in…";
   const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value });
-  if (error) { console.error(error); $("loginNote").textContent = "Login failed: " + error.message; return; }
+  if (error) { $("loginNote").textContent = "Login failed."; return; }
   isAdmin = true; await load(); view();
 };
 
 async function load() {
   const c = await sb.from("config").select("closed").eq("id", 1).single();
-  if (c.error) throw c.error;
   closed = !!(c.data && c.data.closed);
   const m = await sb.from("messages").select("from_name,text,photo,created_at").order("created_at", { ascending: true });
   msgs = m.data || [];
@@ -235,7 +203,7 @@ window.addEventListener("hashchange", () => { wantsLogin = location.hash === "#a
     const { data } = await sb.auth.getSession();
     isAdmin = !!data.session;
     await load();
-  } catch (e) { console.error(e); const d = $("diag"); d.classList.remove("hidden"); d.textContent = "Setup problem: " + ((e && e.message) || e); }
+  } catch (e) {}
   view();
 })();
 </script>
