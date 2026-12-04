@@ -31,6 +31,28 @@ textarea{min-height:150px;resize:vertical}
 .nav{display:flex;align-items:center;justify-content:space-between;margin-top:16px;font:.9rem system-ui,sans-serif;color:var(--mute)}
 .nav button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:1.3rem;cursor:pointer}
 .hidden{display:none}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:18px}
+.tabs .on{background:var(--accent);color:#fff}
+main.wide{max-width:980px}
+.wall{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:700px){.wall{grid-template-columns:1fr 1fr}}
+.wcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;break-inside:avoid;page-break-inside:avoid}
+.wcard img{max-width:100%;max-height:260px;border-radius:10px;display:block;margin:0 auto 10px}
+.wcard p{white-space:pre-wrap;margin:0 0 8px;overflow-wrap:anywhere;line-height:1.5}
+.wcard .by{font:600 .9rem system-ui,sans-serif;color:var(--accent)}
+.mode-wall #carouselBox{display:none}
+.mode-carousel #wall{display:none}
+@media print{
+ @page{size:A4;margin:14mm}
+ :root{--bg:#fff;--card:#fff;--ink:#000;--accent:#a61e4d;--line:#bbb;--mute:#555}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{background:#fff;color:#000}
+ #admin,.tabs,#diag{display:none!important}
+ #carouselBox{display:none!important}
+ #wall{display:grid!important;grid-template-columns:1fr 1fr;gap:8mm}
+ main,main.wide{max-width:none;padding:0}
+ .wcard{box-shadow:none}
+}
 </style></head>
 <body><main>
 <div class="emoji">🎂</div>
@@ -65,10 +87,8 @@ textarea{min-height:150px;resize:vertical}
 <section id="thanksView" class="hidden">
   <h1>Thank you! 💌</h1>
   <p class="sub">Your message has been saved. It will be shown on the big day.</p>
-  <div class="card slide" id="sentPreview" style="margin-bottom: 1.5rem;"></div>
   <button id="another" class="btn ghost" style="display:block;margin:0 auto">Send another</button>
 </section>
-
 
 <section id="closedView" class="hidden">
   <h1>Submissions are closed</h1>
@@ -77,8 +97,16 @@ textarea{min-height:150px;resize:vertical}
 
 <section id="showView" class="hidden">
   <h1 id="showTitle"></h1>
-  <div class="card stage"><div class="slide" id="slide"></div></div>
-  <div class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="next" aria-label="Next">›</button></div>
+  <div class="tabs">
+    <button id="tabWall" class="btn ghost">All messages</button>
+    <button id="tabCar" class="btn ghost">Carousel</button>
+    <button id="printBtn" class="btn ghost">🖨 Print / Save as PDF</button>
+  </div>
+  <div id="carouselBox">
+    <div class="card stage"><div class="slide" id="slide"></div></div>
+    <div class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="next" aria-label="Next">›</button></div>
+  </div>
+  <div id="wall" class="wall"></div>
 </section>
 </main>
 
@@ -95,18 +123,19 @@ $("title").textContent = "Please write your message for " + NAME + "’s 50th bi
 $("showTitle").textContent = "Happy 50th birthday, " + NAME + "! 🎉";
 document.title = "Happy 50th Birthday, " + NAME + "!";
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sb = supabase.createClient(new URL(SUPABASE_URL.trim()).origin, SUPABASE_ANON_KEY.trim());
 let closed = false, isAdmin = false, previewing = false, justSent = false, wantsLogin = location.hash === "#admin";
-let msgs = [], idx = 0, photoFile = null;
+let msgs = [], idx = 0, photoFile = null, mode = "wall";
 
 function show(ids) {
+  document.querySelector("main").classList.remove("wide");
   ["loginView","formView","thanksView","closedView","showView"].forEach(v => $(v).classList.toggle("hidden", !ids.includes(v)));
 }
 
 function view() {
   renderAdmin();
   if (wantsLogin && !isAdmin) return show(["loginView"]);
-  if (closed || previewing) { show(["showView"]); return renderSlide(); }
+  if (closed || previewing) { show(["showView"]); applyMode(); renderSlide(); renderWall(); return; }
   if (justSent) return show(["thanksView"]);
   show(["formView"]);
 }
@@ -130,6 +159,29 @@ function renderAdmin() {
   }
 }
 
+function applyMode() {
+  const sv = $("showView");
+  sv.classList.toggle("mode-wall", mode === "wall");
+  sv.classList.toggle("mode-carousel", mode === "carousel");
+  document.querySelector("main").classList.toggle("wide", mode === "wall");
+  $("tabWall").classList.toggle("on", mode === "wall");
+  $("tabCar").classList.toggle("on", mode === "carousel");
+}
+$("tabWall").onclick = () => { mode = "wall"; applyMode(); };
+$("tabCar").onclick = () => { mode = "carousel"; applyMode(); };
+$("printBtn").onclick = () => window.print();
+
+function renderWall() {
+  const w = $("wall"); w.textContent = "";
+  msgs.forEach(m => {
+    const c = document.createElement("div"); c.className = "wcard";
+    if (m.photo) { const im = document.createElement("img"); im.src = sb.storage.from("photos").getPublicUrl(m.photo).data.publicUrl; im.alt = ""; c.append(im); }
+    const p = document.createElement("p"); p.textContent = m.text; c.append(p);
+    const by = document.createElement("div"); by.className = "by"; by.textContent = "— " + (m.from_name || "Someone who loves you"); c.append(by);
+    w.append(c);
+  });
+}
+
 function renderSlide() {
   const sl = $("slide"); sl.textContent = "";
   if (!msgs.length) { const p = document.createElement("p"); p.textContent = "No messages yet."; sl.append(p); $("count").textContent = ""; return; }
@@ -151,12 +203,7 @@ $("pic").onchange = e => {
   const pv = $("preview");
   if (photoFile) { pv.src = URL.createObjectURL(photoFile); pv.style.display = "block"; } else pv.style.display = "none";
 };
-$("another").onclick = () => {
-  $("sentPreview").textContent = "";
-  justSent = false;
-  view();
-};
-
+$("another").onclick = () => { justSent = false; view(); };
 
 function shrink(file) {
   return new Promise((res, rej) => {
@@ -173,45 +220,22 @@ function shrink(file) {
 
 $("send").onclick = async () => {
   const text = $("msg").value.trim(), st = $("status");
-  const fromName = $("from").value.trim();
   if (!text) { st.textContent = "Please write a message first 🙂"; return; }
   $("send").disabled = true; st.textContent = "Sending…";
   try {
     let photo = null;
-    let localPhotoUrl = null;
     if (photoFile) {
-      localPhotoUrl = URL.createObjectURL(photoFile);
       photo = crypto.randomUUID() + ".jpg";
       const { error } = await sb.storage.from("photos").upload(photo, await shrink(photoFile), { contentType: "image/jpeg" });
       if (error) throw error;
     }
-    const { error } = await sb.from("messages").insert({ from_name: fromName || null, text, photo });
+    const { error } = await sb.from("messages").insert({ from_name: $("from").value.trim() || null, text, photo });
     if (error) throw error;
-
-    // Render the sent message inside #thanksView
-    const sp = $("sentPreview");
-    sp.textContent = "";
-    if (localPhotoUrl) {
-      const im = document.createElement("img");
-      im.src = localPhotoUrl;
-      im.alt = "";
-      sp.append(im);
-    }
-    const p = document.createElement("p");
-    p.textContent = text;
-    sp.append(p);
-    const by = document.createElement("div");
-    by.className = "by";
-    by.textContent = "— " + (fromName || "Someone who loves you");
-    sp.append(by);
-
-    // Clear form fields
-    $("from").value = ""; $("msg").value = ""; $("pic").value = ""; photoFile = null; $("preview").style.display = "none"; st.textContent = "";
+    $("msg").value = ""; $("pic").value = ""; photoFile = null; $("preview").style.display = "none"; st.textContent = "";
     justSent = true; view();
   } catch (e) { console.error(e); st.textContent = "Couldn’t send: " + ((e && e.message) || "unknown error"); }
   $("send").disabled = false;
 };
-
 
 $("login").onclick = async () => {
   $("loginNote").textContent = "Logging in…";
